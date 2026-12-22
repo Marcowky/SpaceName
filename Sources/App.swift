@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 
 @main
 @MainActor
@@ -9,7 +10,6 @@ final class App: NSObject, NSApplicationDelegate {
     private var item: NSStatusItem?
     private var current: Space?
     private var ticks = 0
-    private var timer: Timer?
 
     static func main() {
         let app = NSApplication.shared
@@ -29,10 +29,8 @@ final class App: NSObject, NSApplicationDelegate {
         item = status
         if let button = status.button {
             button.target = self
-            button.action = #selector(edit)
-            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            button.imagePosition = .imageLeading
-            button.font = .menuBarFont(ofSize: 13)
+            button.action = #selector(showMenu)
+            button.sendAction(on: [.leftMouseDown, .rightMouseUp])
         }
         popover.behavior = .transient
         popover.animates = false
@@ -54,11 +52,10 @@ final class App: NSObject, NSApplicationDelegate {
                           userInfo: nil, repeats: true)
         timer.tolerance = 0.2
         RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !popover.isShown { edit() }
+        if !popover.isShown { edit(reader.snapshot()?.focused) }
         return false
     }
 
@@ -91,31 +88,77 @@ final class App: NSObject, NSApplicationDelegate {
         } else {
             symbol = "questionmark.square"
         }
-        let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: current?.title)
-            ?? NSImage(systemSymbolName: "rectangle.on.rectangle", accessibilityDescription: nil)
-        button.image = icon?.withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
+        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: current?.title)
         let short = label.count > 16 ? String(label.prefix(15)) + "…" : label
-        button.title = short.isEmpty ? "" : " " + short
-        button.imagePosition = short.isEmpty ? .imageOnly : .imageLeading
         let title = current?.title ?? "暂时无法识别桌面"
+        // SF Symbols only covers a limited range of numbers.
+        button.title = button.image == nil ? (short.isEmpty ? title : "\(title) \(short)") : short
+        button.imagePosition = button.title.isEmpty ? .imageOnly : .imageLeading
         let description = label.isEmpty ? title : "\(title) · \(label)"
-        button.toolTip = "SpaceName · \(description)\n点按编辑名称"
+        button.toolTip = "SpaceName · \(description)\n右键点按以重命名"
         button.setAccessibilityLabel("SpaceName · \(description)")
     }
 
-    @objc private func edit() {
-        guard let button = item?.button else { return }
+    @objc private func showMenu() {
+        guard let item, let button = item.button else { return }
         if popover.isShown {
             popover.performClose(nil)
             return
         }
+        refresh()
+        if let event = NSApp.currentEvent, event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
+            edit(current)
+            return
+        }
+
+        let menu = NSMenu()
+        let title = current.map { "重命名\($0.title)…" } ?? "暂时无法识别桌面"
+        let rename = menu.addItem(withTitle: title, action: #selector(renameSpace), keyEquivalent: "r")
+        rename.target = self
+        rename.representedObject = current
+        if current == nil { rename.action = nil }
+        menu.addItem(.separator())
+        let login = menu.addItem(withTitle: "登录时启动", action: #selector(changeLogin), keyEquivalent: "")
+        login.target = self
+        switch SMAppService.mainApp.status {
+        case .enabled: login.state = .on
+        case .requiresApproval: login.title = "在系统设置中允许登录时启动…"
+        default: break
+        }
+        menu.addItem(withTitle: "退出 SpaceName", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+
+        // Attach only while tracking so secondary clicks still go straight to editing.
+        item.menu = menu
+        button.performClick(nil)
+        item.menu = nil
+    }
+
+    @objc private func changeLogin() {
+        let service = SMAppService.mainApp
+        do {
+            switch service.status {
+            case .enabled: try service.unregister()
+            case .requiresApproval: SMAppService.openSystemSettingsLoginItems()
+            default:
+                try service.register()
+                if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+            }
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+    }
+
+    @objc private func renameSpace(_ sender: NSMenuItem) {
+        edit(sender.representedObject as? Space)
+    }
+
+    private func edit(_ target: Space?) {
+        guard let button = item?.button, let target else { return }
         reloadNames()
-        current = reader.snapshot()?.focused
         drawStatus()
-        let target = current
-        let editor = NameEditor(space: target, value: target.flatMap { store.names[$0.key] } ?? "",
+        let editor = NameEditor(space: target, value: store.names[target.key] ?? "",
             onSave: { [weak self] text in
-                guard let self, let target else { return }
+                guard let self else { return }
                 try self.store.save(text, for: target.key)
                 self.drawStatus()
             }, onClose: { [weak self] in self?.popover.performClose(nil) })

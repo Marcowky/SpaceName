@@ -20,9 +20,24 @@ struct Tests {
         }
         let first = focus(dual, 5)!
         let second = focus(dual, 8)!
-        precondition(first.number == 1 && second.number == 1 && first.key != second.key)
+        precondition(first.number == 1 && second.number == 2 && first.key != second.key)
         precondition(focus(dual, nil, "dell") == second)
         precondition(focus(dual, nil) == nil && focus(dual, 999) == nil)
+
+        // Six regular desktops and a fullscreen app precede the other display.
+        let main = display("Main", 1, (1...6).map { desktop($0, "main-\($0)") } + [full])
+        let external = display("external", 80, [desktop(80, "temp")])
+        let temp = focus([main, external], 80)!
+        precondition(temp.title == "桌面 7" && temp.key == "TEMP")
+        precondition(focus([main, external], nil, "external") == temp)
+        let reordered = focus([external, main], 80)!
+        precondition(reordered.number == 1 && reordered.key == temp.key)
+        precondition(focus([external, main], 1)?.number == 2)
+        var changing = main
+        changing.removeValue(forKey: "Current Space")
+        precondition(focus([changing, external], 80) == temp)
+        let third = display("third", 81, [desktop(81, "test")])
+        precondition(focus([main, external, third], 81)?.number == 8)
 
         let merged = [display("internal", 8, [one, full, two])]
         let moved = focus(merged, 8)!
@@ -33,7 +48,7 @@ struct Tests {
         precondition(focus([display("Main", 1, [["ManagedSpaceID": 1, "type": 0]])], 1) == nil)
         precondition(focus([display("Main", 5, [one, desktop(8, "a")])], 5) == nil)
         precondition(focus([], nil) == nil)
-        print("PASS  双屏焦点、同号隔离、合屏、重排、全屏、缺失及重复标识")
+        print("PASS  跨屏连续编号、6+1 布局、合屏、重排、全屏、缺失及重复标识")
 
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

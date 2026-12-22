@@ -22,14 +22,15 @@ struct Snapshot {
     init?(displays: [[String: Any]], activeID: UInt64?, activeDisplay: String?) {
         var all: [Space] = []
         var visible: [Space] = []
+        // Mission Control numbers regular desktops across displays in the
+        // order returned by WindowServer. Fullscreen spaces take no number.
+        var number = 0
         for display in displays {
             guard let displayID = display["Display Identifier"] as? String,
-                  let entries = display["Spaces"] as? [[String: Any]],
-                  let current = display["Current Space"] as? [String: Any],
-                  let currentID = Self.id(current) else { continue }
-            var number = 0
+                  let entries = display["Spaces"] as? [[String: Any]] else { return nil }
+            let currentID = (display["Current Space"] as? [String: Any]).flatMap(Self.id)
             for entry in entries {
-                guard let type = entry["type"] as? Int else { continue }
+                guard let type = entry["type"] as? Int else { return nil }
                 if type == 0 { number += 1 }
                 guard let id = Self.id(entry), id > 0,
                       let uuid = entry["uuid"] as? String else { continue }
