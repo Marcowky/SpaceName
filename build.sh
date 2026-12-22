@@ -5,7 +5,7 @@ mkdir -p .build dist
 export CLANG_MODULE_CACHE_PATH="${CLANG_MODULE_CACHE_PATH:-$PWD/.build/ModuleCache}"
 flags=(-swift-version 6 -target "$(uname -m)-apple-macos14.0" -module-cache-path "$CLANG_MODULE_CACHE_PATH")
 if [[ "${1:-}" == test ]]; then
-    xcrun swiftc "${flags[@]}" Sources/{Space,NameStore}.swift Tests/Tests.swift -o .build/tests
+    xcrun swiftc "${flags[@]}" Sources/{Space,NameStore,StatusLabel}.swift Tests/Tests.swift -o .build/tests
     .build/tests
     exit 0
 fi

@@ -6,7 +6,7 @@
 
 1. 打开 `dist/SpaceName.app`，或把它拖到「应用程序」后打开。应用没有 Dock 图标。已有实例时再次打开可以调出编辑框。
 2. 右键点按菜单栏的数字可直接改名，也可以左键点按后选择「重命名桌面…」。输入名称后按 Return 或点「保存」。留空保存可清除当前名称，Esc 或点外部可取消。
-3. 菜单栏显示当前桌面的系统编号与名称。普通桌面按系统返回的显示器顺序连续编号。例如主屏有 6 个桌面，另一块屏幕就从桌面 7 开始。全屏空间用箭头标记，不占编号。名称超过 16 个字符时菜单栏会缩略，悬停可看全文。
+3. 菜单栏显示当前桌面的系统编号与名称。普通桌面按系统返回的显示器顺序连续编号。例如主屏有 6 个桌面，另一块屏幕就从桌面 7 开始。全屏空间用箭头标记，不占编号。名称按菜单栏字体测量，超过 112 pt 时以省略号收尾，悬停可看全文。编号图标和间距单独计算。
 4. 如需登录时启动，先将应用放到固定位置，再勾选「登录时启动」。macOS 可能要求到系统设置确认。「退出 SpaceName」可结束运行。
 
 名称保存在 `~/Library/Application Support/SpaceName/names.json`，第一次保存时创建。数据独立于 WhichSpace，不会改写其设置，也不修改调度中心的系统名称。备份时复制这个文件即可。恢复时先退出应用再放回文件。
@@ -37,6 +37,7 @@ dist/SpaceName.app/Contents/MacOS/SpaceName --diagnose
 | Sources/Space.swift | 解析显示器快照，计算跨屏编号和唯一标识 |
 | Sources/SpaceReader.swift | 封装私有只读接口及显示器名称解析 |
 | Sources/NameStore.swift | 读写 JSON，原子替换并保护损坏的文件 |
+| Sources/StatusLabel.swift | 按实际文字宽度缩略菜单栏名称 |
 | Sources/App.swift | 菜单栏、登录项、事件监听、编辑目标和只读诊断 |
 | Sources/NameEditor.swift | 单行名称编辑框，支持保存与取消 |
 | Tools/Icon.swift | 从矢量图形生成应用图标 |

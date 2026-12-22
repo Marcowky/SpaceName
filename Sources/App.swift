@@ -89,7 +89,7 @@ final class App: NSObject, NSApplicationDelegate {
             symbol = "questionmark.square"
         }
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: current?.title)
-        let short = label.count > 16 ? String(label.prefix(15)) + "…" : label
+        let short = StatusLabel.text(for: label, font: button.font ?? .menuBarFont(ofSize: 0))
         let title = current?.title ?? "暂时无法识别桌面"
         // SF Symbols only covers a limited range of numbers.
         button.title = button.image == nil ? (short.isEmpty ? title : "\(title) \(short)") : short

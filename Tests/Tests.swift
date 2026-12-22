@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 @main
 struct Tests {
@@ -10,7 +10,27 @@ struct Tests {
         ["Display Identifier": name, "Current Space": ["ManagedSpaceID": current], "Spaces": entries]
     }
 
+    static func testStatusLabel() {
+        let font = NSFont.menuBarFont(ofSize: 0)
+        func width(_ text: String) -> CGFloat {
+            text.size(withAttributes: [.font: font]).width
+        }
+        for name in ["", "temp", "实习投递", String(repeating: "i", count: 18)] {
+            precondition(StatusLabel.text(for: name, font: font) == name)
+        }
+        for unit in ["W", "桌面", "👩🏽‍💻", "e\u{301}", "项目 A"] {
+            let name = String(repeating: unit, count: 40)
+            let text = StatusLabel.text(for: name, font: font)
+            let prefix = text.dropLast()
+            precondition(text.last == "…" && prefix == name.prefix(prefix.count))
+            precondition(width(text) <= StatusLabel.maxWidth)
+            precondition(width(String(name.prefix(prefix.count + 1)) + "…") > StatusLabel.maxWidth)
+        }
+        print("PASS  菜单栏名称宽度、窄字符、中文、组合字符、Emoji 和省略号")
+    }
+
     static func main() throws {
+        testStatusLabel()
         let one = desktop(5, "a")
         let two = desktop(8, "b")
         let full = desktop(9, "c", type: 4)
