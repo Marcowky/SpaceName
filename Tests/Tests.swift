@@ -65,10 +65,29 @@ struct Tests {
         precondition(focus([display("internal", 8, [two, one])], 8)?.key == moved.key)
         precondition(focus([display("dell", 9, [one, full])], 9)?.isFullscreen == true)
         precondition(focus([display("Main", 1, [desktop(1, "")])], 1)?.key == "id:1")
-        precondition(focus([display("Main", 1, [["ManagedSpaceID": 1, "type": 0]])], 1) == nil)
         precondition(focus([display("Main", 5, [one, desktop(8, "a")])], 5) == nil)
         precondition(focus([], nil) == nil)
         print("PASS  跨屏连续编号、6+1 布局、合屏、重排、全屏、缺失及重复标识")
+
+        let missing: [String: Any] = ["ManagedSpaceID": 6, "type": 0]
+        let rows = [display("Main", 8, [one, missing, full, two])]
+        let partial = Snapshot(displays: rows, activeID: 8, activeDisplay: nil)!
+        precondition(partial.desktops.map(\.number) == [1, 2, 3])
+        precondition(partial.desktops.map(\.key) == ["A", "id:6", "B"])
+        precondition(focus([display("Main", 6, [missing])], 6)?.key == "id:6")
+        let alternate: [String: Any] = ["id64": 6, "type": 0, "uuid": NSNull()]
+        precondition(focus([display("Main", 6, [alternate])], 0)?.key == "id:6")
+        for invalid in [0, -1, true, 3.5, "7", NSNull()] as [Any] {
+            let bad: [String: Any] = ["ManagedSpaceID": invalid, "type": 0]
+            precondition(focus([display("Main", 5, [one, bad, two])], 5) == nil)
+        }
+        precondition(focus([display("Main", 5, [one, desktop(5, "other")])], 5) == nil)
+        precondition(focus([display("Main", 5, [one]), display("Main", 8, [two])], nil, "Main") == nil)
+        precondition(focus([display("Main", 5, [one, ["type": 0]])], 5) == nil)
+        precondition(focus([display("Main", 5, [one, ["ManagedSpaceID": 3, "type": false]])], 5) == nil)
+        precondition(
+            focus([display("Main", 5, [one, ["ManagedSpaceID": 3, "type": 0, "uuid": 7]])], 5) == nil)
+        print("PASS  UUID 缺失时连续编号、备用 ID、无效布局与歧义焦点保护")
 
         let layout = Snapshot(displays: [main, external], activeID: 1, activeDisplay: nil)!
         precondition(layout.desktops.map(\.number) == Array(1...7))

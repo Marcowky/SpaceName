@@ -19,7 +19,9 @@ jobs:
         run: xcrun swift-format lint --strict --recursive Sources Tests Tools
       - name: Run tests
         run: ./build.sh test
-      - name: Build and verify the app and ZIP
-        run: ./build.sh
+      - name: Exercise the AppKit menu and editor
+        run: ./build.sh test-ui
+      - name: Build and verify the universal app and ZIP
+        run: ./build.sh universal
       - name: Check that a failed rebuild preserves both artifacts
         run: bash Tests/BuildFailure.sh

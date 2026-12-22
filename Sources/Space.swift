@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 
 /// The position is for presentation only. Neither the display nor the position
@@ -29,20 +30,23 @@ struct Snapshot {
     init?(displays: [[String: Any]], activeID: UInt64?, activeDisplay: String?) {
         var all: [Space] = []
         var visible: [Space] = []
+        var displayIDs = Set<String>()
         // Mission Control numbers regular desktops across displays in the
         // order returned by WindowServer. Fullscreen spaces take no number.
         var number = 0
         for display in displays {
             guard let displayID = display["Display Identifier"] as? String,
+                !displayID.isEmpty, displayIDs.insert(displayID).inserted,
                 let entries = display["Spaces"] as? [[String: Any]]
             else { return nil }
             let currentID = (display["Current Space"] as? [String: Any]).flatMap(Self.id)
             for entry in entries {
-                guard let type = entry["type"] as? Int else { return nil }
+                // Refuse partial layouts instead of silently skipping a numbered desktop.
+                guard let type = Self.integer(entry["type"]), let id = Self.id(entry),
+                    entry["uuid"] == nil || entry["uuid"] is NSNull || entry["uuid"] is String
+                else { return nil }
+                let uuid = (entry["uuid"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 if type == 0 { number += 1 }
-                guard let id = Self.id(entry), id > 0,
-                    let uuid = entry["uuid"] as? String
-                else { continue }
                 let space = Space(
                     id: id, uuid: uuid.uppercased(), displayID: displayID,
                     number: number, isFullscreen: type != 0)
@@ -69,6 +73,12 @@ struct Snapshot {
     }
 
     private static func id(_ entry: [String: Any]) -> UInt64? {
-        ((entry["ManagedSpaceID"] ?? entry["id64"]) as? NSNumber)?.uint64Value
+        guard let value = integer(entry["ManagedSpaceID"] ?? entry["id64"]), value > 0 else { return nil }
+        return value
+    }
+
+    private static func integer(_ value: Any?) -> UInt64? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        return UInt64(exactly: number)
     }
 }

@@ -1,13 +1,15 @@
 import AppKit
 import ServiceManagement
 
-@main
+#if !UI_TESTS
+    @main
+#endif
 @MainActor
 final class App: NSObject, NSApplicationDelegate {
-    private let reader = SpaceReader()
-    private let store = NameStore()
-    private let popover = NSPopover()
-    private var item: NSStatusItem?
+    private let reader: any SpaceReading
+    private let store: NameStore
+    let popover = NSPopover()
+    private(set) var item: NSStatusItem?
     private var snapshot: Snapshot?
     private var current: Space? { snapshot?.focused }
     private var focusTimer: Timer?
@@ -15,13 +17,20 @@ final class App: NSObject, NSApplicationDelegate {
 
     // MARK: - Application lifecycle
 
+    init(reader: any SpaceReading, store: NameStore) {
+        self.reader = reader
+        self.store = store
+    }
+
     static func main() {
         let app = NSApplication.shared
-        let delegate = App()
+        let reader = SpaceReader()
+        let store = NameStore()
         if CommandLine.arguments.contains("--diagnose") {
-            delegate.diagnose()
+            diagnose(reader: reader, store: store)
             return
         }
+        let delegate = App(reader: reader, store: store)
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
         withExtendedLifetime(delegate) { app.run() }
@@ -94,7 +103,7 @@ final class App: NSObject, NSApplicationDelegate {
         if ticks >= 6 || current == nil || reader.focusedID != current?.id { refresh() }
     }
 
-    @objc private func refresh() {
+    @objc func refresh() {
         ticks = 0
         let previous = current
         snapshot = reader.snapshot()
@@ -119,7 +128,8 @@ final class App: NSObject, NSApplicationDelegate {
         }
         button.imagePosition = button.title.isEmpty ? .imageOnly : .imageLeading
         let description = current?.menuTitle(name: label) ?? title
-        button.toolTip = "SpaceName · \(description)\n右键点按以重命名"
+        button.toolTip =
+            current == nil ? "SpaceName · \(description)" : "SpaceName · \(description)\n右键点按以重命名"
         button.setAccessibilityLabel("SpaceName · \(description)")
     }
 
@@ -143,7 +153,7 @@ final class App: NSObject, NSApplicationDelegate {
         item.menu = nil
     }
 
-    private func makeStatusMenu() -> NSMenu {
+    func makeStatusMenu() -> NSMenu {
         let menu = NSMenu()
         let title = current.map { "重命名\($0.title)…" } ?? "暂时无法识别桌面"
         let rename = menu.addItem(withTitle: title, action: #selector(renameSpace(_:)), keyEquivalent: "r")
@@ -153,10 +163,15 @@ final class App: NSObject, NSApplicationDelegate {
 
         if let desktops = snapshot?.desktops, !desktops.isEmpty {
             menu.addItem(.separator())
+            let font = menu.font ?? NSFont.menuFont(ofSize: 0)
             for space in desktops {
-                let entry = menu.addItem(
-                    withTitle: space.menuTitle(name: store.names[space.key]),
-                    action: nil, keyEquivalent: "")
+                let full = space.menuTitle(name: store.names[space.key])
+                let short = StatusLabel.text(for: full, font: font, limit: StatusLabel.menuTitleWidth)
+                let entry = menu.addItem(withTitle: short, action: nil, keyEquivalent: "")
+                if short != full {
+                    entry.toolTip = full
+                    entry.setAccessibilityLabel(full)
+                }
                 if space == current { entry.state = .on }
             }
         }
@@ -235,10 +250,17 @@ final class App: NSObject, NSApplicationDelegate {
 
     // MARK: - Diagnostics
 
-    private func diagnose() {
+    private static func diagnose(reader: SpaceReader, store: NameStore) {
+        print("macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        if !reader.missingSymbols.isEmpty {
+            print("SkyLight 缺少接口：\(reader.missingSymbols.joined(separator: ", "))")
+        }
         guard let snapshot = reader.snapshot() else {
-            print("无法读取当前桌面，请在已登录的 macOS 图形会话中运行。")
+            print(reader.failure ?? "无法识别桌面。")
             exit(1)
+        }
+        if snapshot.spaces.contains(where: { $0.uuid.isEmpty }) {
+            print("部分空间没有 UUID，使用数字 ID，跨会话可能变化。")
         }
         for space in snapshot.spaces {
             let screen = SpaceReader.displayName(space.displayID) ?? space.displayID
