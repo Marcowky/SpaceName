@@ -12,11 +12,17 @@ struct Space: Equatable {
     var key: String { uuid.isEmpty ? "id:\(id)" : uuid }
     var title: String { isFullscreen ? "全屏空间" : "桌面 \(number)" }
     var symbolName: String { isFullscreen ? "arrow.up.left.and.arrow.down.right" : "\(number).square" }
+
+    func menuTitle(name: String?) -> String {
+        guard let name, !name.isEmpty else { return title }
+        return "\(title) · \(name)"
+    }
 }
 
 struct Snapshot {
     let spaces: [Space]
     let focused: Space
+    var desktops: [Space] { spaces.filter { !$0.isFullscreen } }
 
     /// A display can temporarily have no current space while macOS rearranges
     /// monitors. Never guess a destination for edits during that interval.

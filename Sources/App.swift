@@ -8,7 +8,8 @@ final class App: NSObject, NSApplicationDelegate {
     private let store = NameStore()
     private let popover = NSPopover()
     private var item: NSStatusItem?
-    private var current: Space?
+    private var snapshot: Snapshot?
+    private var current: Space? { snapshot?.focused }
     private var focusTimer: Timer?
     private var ticks = 0
 
@@ -95,9 +96,9 @@ final class App: NSObject, NSApplicationDelegate {
 
     @objc private func refresh() {
         ticks = 0
-        let next = reader.snapshot()?.focused
-        guard current != next || item?.button?.image == nil else { return }
-        current = next
+        let previous = current
+        snapshot = reader.snapshot()
+        guard previous != current || item?.button?.image == nil else { return }
         drawStatus()
     }
 
@@ -117,7 +118,7 @@ final class App: NSObject, NSApplicationDelegate {
             button.title = short
         }
         button.imagePosition = button.title.isEmpty ? .imageOnly : .imageLeading
-        let description = label.isEmpty ? title : "\(title) · \(label)"
+        let description = current?.menuTitle(name: label) ?? title
         button.toolTip = "SpaceName · \(description)\n右键点按以重命名"
         button.setAccessibilityLabel("SpaceName · \(description)")
     }
@@ -149,6 +150,17 @@ final class App: NSObject, NSApplicationDelegate {
         rename.target = self
         rename.representedObject = current
         if current == nil { rename.action = nil }
+
+        if let desktops = snapshot?.desktops, !desktops.isEmpty {
+            menu.addItem(.separator())
+            for space in desktops {
+                let entry = menu.addItem(
+                    withTitle: space.menuTitle(name: store.names[space.key]),
+                    action: nil, keyEquivalent: "")
+                if space == current { entry.state = .on }
+            }
+        }
+
         menu.addItem(.separator())
         let login = menu.addItem(withTitle: "登录时启动", action: #selector(changeLogin), keyEquivalent: "")
         login.target = self

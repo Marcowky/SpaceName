@@ -15,7 +15,7 @@ struct Tests {
         func width(_ text: String) -> CGFloat {
             text.size(withAttributes: [.font: font]).width
         }
-        for name in ["", "temp", "实习投递", String(repeating: "i", count: 18)] {
+        for name in ["", "temp", "项目管理", String(repeating: "i", count: 18)] {
             precondition(StatusLabel.text(for: name, font: font) == name)
         }
         for unit in ["W", "桌面", "👩🏽‍💻", "e\u{301}", "项目 A"] {
@@ -69,6 +69,14 @@ struct Tests {
         precondition(focus([display("Main", 5, [one, desktop(8, "a")])], 5) == nil)
         precondition(focus([], nil) == nil)
         print("PASS  跨屏连续编号、6+1 布局、合屏、重排、全屏、缺失及重复标识")
+
+        let layout = Snapshot(displays: [main, external], activeID: 1, activeDisplay: nil)!
+        precondition(layout.desktops.map(\.number) == Array(1...7))
+        precondition(temp.menuTitle(name: "写作") == "桌面 7 · 写作")
+        precondition(temp.menuTitle(name: nil) == "桌面 7" && temp.menuTitle(name: "") == "桌面 7")
+        let combined = Snapshot(displays: merged, activeID: 8, activeDisplay: nil)!
+        precondition(combined.desktops.map(\.key) == [first.key, second.key])
+        print("PASS  菜单标题、跨屏顺序、过滤全屏空间")
 
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

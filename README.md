@@ -1,8 +1,8 @@
 # SpaceName
 
-A native macOS menu bar app that shows the current desktop’s number and custom name. Right-click to rename it.
+A native macOS menu bar app that shows the current desktop’s number and custom name. Click to list desktops or right-click to rename the current one.
 
-SpaceName 在菜单栏显示当前桌面的编号和名称。你可以把桌面命名为「写作」「开发」或「阅读」，继续用 macOS 原有的手势和快捷键切换桌面。应用只负责标注，不移动窗口，也不更改调度中心里的系统名称。
+SpaceName 在菜单栏显示当前桌面的编号和名称。左键查看所有普通桌面的编号和名称，右键重命名当前桌面。列表仅供查看，切换桌面仍使用 macOS 的手势或快捷键。
 
 **macOS 14+** · **Swift 6** · **无第三方依赖** · [MIT](LICENSE) · [更新记录](CHANGELOG.md)
 
@@ -21,7 +21,7 @@ open dist/SpaceName.app
 
 ### 使用预编译版本
 
-如果仓库的 Releases 页面提供适合你 Mac 架构的 `SpaceName.zip`，下载后解压，再把应用移到「应用程序」。GitHub 自动生成的 Source code 压缩包只包含源码，需要自行构建。
+从 [Releases](https://github.com/Marcowky/SpaceName/releases/latest) 下载 `SpaceName.zip`，解压后把应用移到「应用程序」。同一个安装包支持 Apple silicon 和 Intel。GitHub 自动生成的 Source code 压缩包只包含源码，需要自行构建。
 
 当前脚本使用本地临时签名（ad hoc），没有 Apple 公证。如果 macOS 无法验证下载的版本，建议检查源码并在本机构建。
 
@@ -29,7 +29,8 @@ open dist/SpaceName.app
 
 | 操作 | 方法 |
 | --- | --- |
-| 重命名当前桌面 | 右键点按菜单栏中的编号，输入名称，按 Return 或点「保存」 |
+| 重命名当前桌面 | 右键点按菜单栏中的编号，或左键选择菜单首项「重命名」。输入名称后按 Return 或点「保存」 |
+| 查看桌面列表 | 左键点按编号，在「重命名」下方查看列表。✓ 标记当前桌面，未命名的桌面只显示编号 |
 | 清除名称 | 清空输入框后保存 |
 | 取消编辑 | 按 Esc 或点按编辑框外部 |
 | 查看完整名称 | 悬停在菜单栏项目上。名称超过 112 pt 时，菜单栏以省略号收尾 |
