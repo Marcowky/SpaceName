@@ -48,7 +48,7 @@ struct Tests {
         let main = display("Main", 1, (1...6).map { desktop($0, "main-\($0)") } + [full])
         let external = display("external", 80, [desktop(80, "temp")])
         let temp = focus([main, external], 80)!
-        precondition(temp.title == "桌面 7" && temp.key == "TEMP")
+        precondition(temp.title == "桌面 7" && temp.symbolName == "7.square" && temp.key == "TEMP")
         precondition(focus([main, external], nil, "external") == temp)
         let reordered = focus([external, main], 80)!
         precondition(reordered.number == 1 && reordered.key == temp.key)

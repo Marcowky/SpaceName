@@ -6,8 +6,10 @@ final class NameEditor: NSViewController, NSTextFieldDelegate {
     private let onSave: (String) throws -> Void
     private let onClose: () -> Void
 
-    init(space: Space, value: String, onSave: @escaping (String) throws -> Void,
-         onClose: @escaping () -> Void) {
+    init(
+        space: Space, value: String, onSave: @escaping (String) throws -> Void,
+        onClose: @escaping () -> Void
+    ) {
         self.onSave = onSave
         self.onClose = onClose
         super.init(nibName: nil, bundle: nil)

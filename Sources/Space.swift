@@ -11,6 +11,7 @@ struct Space: Equatable {
 
     var key: String { uuid.isEmpty ? "id:\(id)" : uuid }
     var title: String { isFullscreen ? "全屏空间" : "桌面 \(number)" }
+    var symbolName: String { isFullscreen ? "arrow.up.left.and.arrow.down.right" : "\(number).square" }
 }
 
 struct Snapshot {
@@ -27,21 +28,25 @@ struct Snapshot {
         var number = 0
         for display in displays {
             guard let displayID = display["Display Identifier"] as? String,
-                  let entries = display["Spaces"] as? [[String: Any]] else { return nil }
+                let entries = display["Spaces"] as? [[String: Any]]
+            else { return nil }
             let currentID = (display["Current Space"] as? [String: Any]).flatMap(Self.id)
             for entry in entries {
                 guard let type = entry["type"] as? Int else { return nil }
                 if type == 0 { number += 1 }
                 guard let id = Self.id(entry), id > 0,
-                      let uuid = entry["uuid"] as? String else { continue }
-                let space = Space(id: id, uuid: uuid.uppercased(), displayID: displayID,
-                                  number: number, isFullscreen: type != 0)
+                    let uuid = entry["uuid"] as? String
+                else { continue }
+                let space = Space(
+                    id: id, uuid: uuid.uppercased(), displayID: displayID,
+                    number: number, isFullscreen: type != 0)
                 all.append(space)
                 if id == currentID { visible.append(space) }
             }
         }
         guard Set(all.map(\.key)).count == all.count,
-              Set(all.map(\.id)).count == all.count else { return nil }
+            Set(all.map(\.id)).count == all.count
+        else { return nil }
 
         // The focused ID also disambiguates macOS's "Main" display alias.
         if let activeID, activeID != 0 {

@@ -3,8 +3,9 @@ import AppKit
 // Vector master in a 1024-point coordinate system. All sizes are rasterized
 // directly from the master so the source distribution needs no binary assets.
 func rgb(_ value: Int) -> NSColor {
-    NSColor(srgbRed: CGFloat(value >> 16) / 255, green: CGFloat(value >> 8 & 255) / 255,
-            blue: CGFloat(value & 255) / 255, alpha: 1)
+    NSColor(
+        srgbRed: CGFloat(value >> 16) / 255, green: CGFloat(value >> 8 & 255) / 255,
+        blue: CGFloat(value & 255) / 255, alpha: 1)
 }
 
 func drawIcon() {
@@ -54,7 +55,8 @@ let folder = URL(fileURLWithPath: CommandLine.arguments[1])
 for points in [16, 32, 128, 256, 512] {
     for scale in [1, 2] {
         let size = points * scale
-        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size,
+        let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size,
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
         NSGraphicsContext.saveGraphicsState()

@@ -32,7 +32,8 @@ final class SpaceReader {
 
     func snapshot() -> Snapshot? {
         guard let id = connection?(),
-              let rows = displays?(id)?.takeRetainedValue() as? [[String: Any]] else { return nil }
+            let rows = displays?(id)?.takeRetainedValue() as? [[String: Any]]
+        else { return nil }
         let display = activeDisplay?(id)?.takeRetainedValue() as String?
         return Snapshot(displays: rows, activeID: activeSpace?(id), activeDisplay: display)
     }
@@ -41,8 +42,9 @@ final class SpaceReader {
     static func displayName(_ id: String) -> String? {
         if id == "Main" { return NSScreen.screens.first?.localizedName }
         for screen in NSScreen.screens {
-            guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
-                  let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue()
+            guard
+                let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
+                let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue()
             else { continue }
             if CFUUIDCreateString(nil, uuid) as String == id { return screen.localizedName }
         }

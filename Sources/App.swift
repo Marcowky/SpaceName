@@ -9,7 +9,10 @@ final class App: NSObject, NSApplicationDelegate {
     private let popover = NSPopover()
     private var item: NSStatusItem?
     private var current: Space?
+    private var focusTimer: Timer?
     private var ticks = 0
+
+    // MARK: - Application lifecycle
 
     static func main() {
         let app = NSApplication.shared
@@ -36,22 +39,7 @@ final class App: NSObject, NSApplicationDelegate {
         popover.animates = false
         reloadNames()
         refresh()
-
-        let workspace = NSWorkspace.shared.notificationCenter
-        for event in [NSWorkspace.activeSpaceDidChangeNotification,
-                      NSWorkspace.didActivateApplicationNotification,
-                      NSWorkspace.didWakeNotification] {
-            workspace.addObserver(self, selector: #selector(changed), name: event, object: nil)
-        }
-        NotificationCenter.default.addObserver(self, selector: #selector(changed),
-            name: NSApplication.didChangeScreenParametersNotification, object: nil)
-
-        // Moving focus between displays within the same app can be silent.
-        // Poll only the ID, with a slower full refresh for Mission Control reorders.
-        let timer = Timer(timeInterval: 1, target: self, selector: #selector(checkFocus),
-                          userInfo: nil, repeats: true)
-        timer.tolerance = 0.2
-        RunLoop.main.add(timer, forMode: .common)
+        observeSpaceChanges()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -59,14 +47,48 @@ final class App: NSObject, NSApplicationDelegate {
         return false
     }
 
-    @objc private func changed() {
-        refresh()
+    // MARK: - Desktop changes
+
+    private func observeSpaceChanges() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        for event in [
+            NSWorkspace.activeSpaceDidChangeNotification,
+            NSWorkspace.didActivateApplicationNotification,
+            NSWorkspace.didWakeNotification,
+            NSWorkspace.screensDidSleepNotification,
+            NSWorkspace.screensDidWakeNotification,
+        ] {
+            workspace.addObserver(self, selector: #selector(changed(_:)), name: event, object: nil)
+        }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(changed(_:)),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil)
+
+        // Moving focus between displays within the same app can be silent.
+        // Poll only the ID, with a slower full refresh for Mission Control reorders.
+        let timer = Timer(
+            timeInterval: 1, target: self, selector: #selector(checkFocus(_:)),
+            userInfo: nil, repeats: true)
+        timer.tolerance = 0.2
+        RunLoop.main.add(timer, forMode: .common)
+        focusTimer = timer
+    }
+
+    @objc private func changed(_ notification: Notification) {
         // WindowServer may announce the change before its new layout is readable.
         NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(refresh), object: nil)
+        if notification.name == NSWorkspace.screensDidSleepNotification {
+            focusTimer?.fireDate = .distantFuture
+            return
+        }
+        if notification.name == NSWorkspace.screensDidWakeNotification {
+            focusTimer?.fireDate = Date(timeIntervalSinceNow: 1)
+        }
+        refresh()
         perform(#selector(refresh), with: nil, afterDelay: 0.35)
     }
 
-    @objc private func checkFocus() {
+    @objc private func checkFocus(_ timer: Timer) {
         ticks += 1
         if ticks >= 6 || current == nil || reader.focusedID != current?.id { refresh() }
     }
@@ -79,20 +101,21 @@ final class App: NSObject, NSApplicationDelegate {
         drawStatus()
     }
 
+    // MARK: - Menu bar
+
     private func drawStatus() {
         guard let button = item?.button else { return }
         let label = current.flatMap { store.names[$0.key] } ?? ""
-        let symbol: String
-        if let current {
-            symbol = current.isFullscreen ? "arrow.up.left.and.arrow.down.right" : "\(current.number).square"
-        } else {
-            symbol = "questionmark.square"
-        }
+        let symbol = current?.symbolName ?? "questionmark.square"
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: current?.title)
         let short = StatusLabel.text(for: label, font: button.font ?? .menuBarFont(ofSize: 0))
         let title = current?.title ?? "暂时无法识别桌面"
         // SF Symbols only covers a limited range of numbers.
-        button.title = button.image == nil ? (short.isEmpty ? title : "\(title) \(short)") : short
+        if button.image == nil {
+            button.title = short.isEmpty ? title : "\(title) \(short)"
+        } else {
+            button.title = short
+        }
         button.imagePosition = button.title.isEmpty ? .imageOnly : .imageLeading
         let description = label.isEmpty ? title : "\(title) · \(label)"
         button.toolTip = "SpaceName · \(description)\n右键点按以重命名"
@@ -106,14 +129,23 @@ final class App: NSObject, NSApplicationDelegate {
             return
         }
         refresh()
-        if let event = NSApp.currentEvent, event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
+        if let event = NSApp.currentEvent,
+            event.type == .rightMouseUp || event.modifierFlags.contains(.control)
+        {
             edit(current)
             return
         }
 
+        // Attach only while tracking so secondary clicks still go straight to editing.
+        item.menu = makeStatusMenu()
+        button.performClick(nil)
+        item.menu = nil
+    }
+
+    private func makeStatusMenu() -> NSMenu {
         let menu = NSMenu()
         let title = current.map { "重命名\($0.title)…" } ?? "暂时无法识别桌面"
-        let rename = menu.addItem(withTitle: title, action: #selector(renameSpace), keyEquivalent: "r")
+        let rename = menu.addItem(withTitle: title, action: #selector(renameSpace(_:)), keyEquivalent: "r")
         rename.target = self
         rename.representedObject = current
         if current == nil { rename.action = nil }
@@ -125,12 +157,10 @@ final class App: NSObject, NSApplicationDelegate {
         case .requiresApproval: login.title = "在系统设置中允许登录时启动…"
         default: break
         }
-        menu.addItem(withTitle: "退出 SpaceName", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(
+            withTitle: "退出 SpaceName", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
-        // Attach only while tracking so secondary clicks still go straight to editing.
-        item.menu = menu
-        button.performClick(nil)
-        item.menu = nil
+        return menu
     }
 
     @objc private func changeLogin() {
@@ -148,6 +178,8 @@ final class App: NSObject, NSApplicationDelegate {
         }
     }
 
+    // MARK: - Name editing
+
     @objc private func renameSpace(_ sender: NSMenuItem) {
         edit(sender.representedObject as? Space)
     }
@@ -156,7 +188,8 @@ final class App: NSObject, NSApplicationDelegate {
         guard let button = item?.button, let target else { return }
         reloadNames()
         drawStatus()
-        let editor = NameEditor(space: target, value: store.names[target.key] ?? "",
+        let editor = NameEditor(
+            space: target, value: store.names[target.key] ?? "",
             onSave: { [weak self] text in
                 guard let self else { return }
                 try self.store.save(text, for: target.key)
@@ -168,8 +201,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     private func reloadNames() {
-        do { try store.reload() }
-        catch { NSLog("SpaceName: %@", error.localizedDescription) }
+        do { try store.reload() } catch { NSLog("SpaceName: %@", error.localizedDescription) }
     }
 
     // Accessory apps still need an Edit menu to handle standard text shortcuts.
@@ -179,7 +211,7 @@ final class App: NSObject, NSApplicationDelegate {
         let commands: [(String, Selector, String)] = [
             ("撤销", Selector(("undo:")), "z"), ("重做", Selector(("redo:")), "Z"),
             ("剪切", #selector(NSText.cut(_:)), "x"), ("复制", #selector(NSText.copy(_:)), "c"),
-            ("粘贴", #selector(NSText.paste(_:)), "v"), ("全选", #selector(NSText.selectAll(_:)), "a")
+            ("粘贴", #selector(NSText.paste(_:)), "v"), ("全选", #selector(NSText.selectAll(_:)), "a"),
         ]
         for (text, action, key) in commands {
             edit.addItem(withTitle: text, action: action, keyEquivalent: key)
@@ -188,6 +220,8 @@ final class App: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: "编辑", action: nil, keyEquivalent: "").submenu = edit
         NSApp.mainMenu = menu
     }
+
+    // MARK: - Diagnostics
 
     private func diagnose() {
         guard let snapshot = reader.snapshot() else {
