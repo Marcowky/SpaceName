@@ -70,3 +70,7 @@ bash Tests/BuildFailure.sh
 | [App.swift](Sources/App.swift) | 菜单栏、登录项、事件监听和诊断 |
 | [NameEditor.swift](Sources/NameEditor.swift) | 桌面名称编辑框 |
 | [Icon.swift](Tools/Icon.swift) | 生成不同尺寸的应用图标 |
+
+## 致谢
+
+感谢 [WhichSpace](https://github.com/gechr/WhichSpace) 的作者 gechr 和所有贡献者。SpaceName 在菜单栏显示桌面名称、右键直接改名的设计受到了 WhichSpace 的启发。开发多屏支持时，我们也参考了它识别桌面和保存标签的方式。
